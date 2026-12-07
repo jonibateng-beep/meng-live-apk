@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,9 +49,7 @@ class MainActivity : Activity() {
             Manifest.permission.CALL_PHONE,
             Manifest.permission.SEND_SMS
         )
-        if (Build.VERSION.SDK_INT >= 31) {
-            perms.add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
+        if (Build.VERSION.SDK_INT >= 31) perms.add(Manifest.permission.BLUETOOTH_CONNECT)
         if (Build.VERSION.SDK_INT >= 33) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
             perms.add(Manifest.permission.READ_MEDIA_AUDIO)
@@ -62,7 +61,7 @@ class MainActivity : Activity() {
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } else {
-            startOverlay()
+            tryStartOverlay()
         }
 
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
@@ -71,19 +70,25 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (Settings.canDrawOverlays(this)) {
-            startOverlay()
-        }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        tryStartOverlay()
     }
 
-    private fun startOverlay() {
-        val intent = Intent(this, OverlayService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+    override fun onResume() {
+        super.onResume()
+        tryStartOverlay()
+    }
+
+    private fun tryStartOverlay() {
+        val hasMic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (Settings.canDrawOverlays(this) && hasMic) {
+            val intent = Intent(this, OverlayService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
         }
     }
 }
